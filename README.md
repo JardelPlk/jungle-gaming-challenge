@@ -2,9 +2,13 @@
 
 ## Descrição
 
-A aplicação implementa uma arquitetura baseada em domínio para processamento de carteiras (Wallets) e transações de apostas utilizando NestJS e TypeScript.
+Aplicação desenvolvida com NestJS e TypeScript para gerenciamento de carteiras (Wallets) e processamento de transações de apostas.
 
-A solução conta com regras de negócio, testes automatizados, persistência em PostgreSQL executando via Docker e uma estrutura preparada para evolução futura.
+O projeto foi construído utilizando conceitos de Domain-Driven Design (DDD), separando regras de negócio, casos de uso, persistência e camada HTTP.
+
+A solução implementa processamento de apostas, atualização de saldo, persistência em PostgreSQL, testes automatizados e execução local utilizando Docker.
+
+---
 
 ## Tecnologias
 
@@ -16,7 +20,25 @@ A solução conta com regras de negócio, testes automatizados, persistência em
 - Vitest
 - Decimal.js
 
-## Estrutura
+---
+
+## Arquitetura
+
+A aplicação está organizada em camadas:
+
+```text
+Controller
+    ↓
+Application Layer
+    ↓
+Domain Layer
+    ↓
+Repository Layer
+    ↓
+PostgreSQL
+```
+
+### Estrutura
 
 ```text
 src
@@ -32,12 +54,20 @@ src
 │   └── failure
 │
 ├── wallets
+│   ├── wallets.controller.ts
+│   └── wallet.repository.ts
+│
 ├── wagering
+│   ├── wagering.controller.ts
+│   └── transaction.repository.ts
 │
 ├── database.ts
 ├── create-wallet-table.ts
+├── create-transactions-table.ts
 └── database-test.ts
 ```
+
+---
 
 ## Conceitos Implementados
 
@@ -50,6 +80,7 @@ Características:
 - Imutável
 - Utiliza Decimal.js
 - Evita problemas de precisão de ponto flutuante
+- Possui validações básicas
 
 ### Wallet
 
@@ -69,6 +100,9 @@ Tipos implementados:
 - BET
 - WIN
 - LOSS
+
+Tipos previstos para evolução:
+
 - REFUND
 - ROLLBACK
 
@@ -84,20 +118,66 @@ Cada lançamento contém:
 - Saldo anterior
 - Saldo posterior
 
-### Persistência
+### Failure Codes
+
+Foram modelados códigos de falha para evolução futura do processamento de transações:
+
+- INSUFFICIENT_FUNDS
+- INVALID_MONEY
+- REFERENCE_NOT_FOUND
+
+---
+
+## Persistência
 
 A aplicação utiliza PostgreSQL executando em Docker.
 
-Foi implementado:
+Funcionalidades implementadas:
 
 - Criação da tabela wallets
+- Criação da tabela transactions
 - Persistência de wallets
-- Consulta de wallets por identificador
+- Consulta de wallets
+- Consulta de wallet por identificador
+- Atualização de saldo
+- Persistência de transações
+- Consulta de transações
 
-### Use Cases
+### WalletRepository
 
-- ProcessBet
-- ProcessWin
+Implementa:
+
+- save()
+- findAll()
+- findById()
+- update()
+
+### TransactionRepository
+
+Implementa:
+
+- save()
+- findAll()
+
+---
+
+## Use Cases
+
+### ProcessBet
+
+Responsável por:
+
+- Debitar saldo
+- Criar transação
+- Atualizar carteira
+
+### ProcessWin
+
+Responsável por:
+
+- Creditar saldo
+- Criar transação
+- Atualizar carteira
 
 ---
 
@@ -107,155 +187,63 @@ Foi implementado:
 npm install
 ```
 
+---
+
+## Executando PostgreSQL
+
+Subir banco local:
+
+```bash
+docker compose up -d
+```
+
+Verificar containers:
+
+```bash
+docker ps
+```
+
+---
+
+## Testar Conexão com Banco
+
+```bash
+npx tsx src/database-test.ts
+```
+
+---
+
+## Criar Tabelas
+
+Wallets:
+
+```bash
+npx tsx src/create-wallet-table.ts
+```
+
+Transactions:
+
+```bash
+npx tsx src/create-transactions-table.ts
+```
+
+---
+
 ## Executar Aplicação
 
 ```bash
 npm run start:dev
 ```
 
-Aplicação disponível em:
+Aplicação:
 
 ```text
 http://localhost:3000
 ```
 
+---
+
 ## Executar Testes
 
 ```bash
 npm test
-```
-
-## Subir PostgreSQL
-
-```bash
-docker compose up -d
-```
-
-## Teste de Conexão
-
-```bash
-npx tsx src/database-test.ts
-```
-
-## Criação da Tabela
-
-```bash
-npx tsx src/create-wallet-table.ts
-```
-
-## Endpoints
-
-### Criar Wallet
-
-POST /wallets
-
-Request:
-
-```json
-{
-  "playerId": "player-1",
-  "initialBalance": {
-    "amount": "100.00",
-    "currency": "BRL"
-  }
-}
-```
-
-Response:
-
-```json
-{
-  "id": "uuid",
-  "playerId": "player-1",
-  "balance": {
-    "amount": "100.00",
-    "currency": "BRL"
-  },
-  "version": 1
-}
-```
-
----
-
-### Processar Transação
-
-POST /wagering/transactions
-
-Request:
-
-```json
-{
-  "walletId": "wallet-1",
-  "kind": "BET",
-  "money": {
-    "amount": "25.00",
-    "currency": "BRL"
-  }
-}
-```
-
-Response:
-
-```json
-{
-  "transactionId": "uuid",
-  "status": "PROCESSED",
-  "balance": {
-    "amount": "75.00",
-    "currency": "BRL"
-  }
-}
-```
-
-## Regras Implementadas
-
-- Crédito de saldo
-- Débito de saldo
-- Saldo insuficiente
-- Processamento de BET
-- Processamento de WIN
-- Processamento de LOSS
-- Persistência de wallets em PostgreSQL
-- Testes unitários
-
-## Status Atual
-
-✅ NestJS
-
-✅ Domain Layer
-
-✅ Application Layer
-
-✅ PostgreSQL
-
-✅ Docker
-
-✅ Wallet Repository
-
-✅ Wallet Persistence
-
-✅ BET
-
-✅ WIN
-
-✅ LOSS
-
-✅ Unit Tests
-
-✅ REST API
-
-## Melhorias Futuras
-
-- MikroORM
-- Idempotência persistente
-- Inbox Pattern
-- Outbox Pattern
-- SQS
-- Controle de concorrência
-- LocalStack
-
-## Observações
-
-Por restrição de tempo, a implementação priorizou a construção do domínio, regras de negócio, testes e persistência básica utilizando PostgreSQL.
-
-A estrutura foi organizada para permitir evolução futura para mensageria, idempotência, padrões Inbox/Outbox e controle avançado de concorrência.
