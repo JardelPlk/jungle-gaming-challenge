@@ -40,4 +40,20 @@ export class TransactionRepository {
 
     return result.rows;
   }
+
+  async findById(
+    id: string,
+  ) {
+    const result =
+      await db.query(
+        `
+        SELECT *
+        FROM transactions
+        WHERE id = $1
+        `,
+        [id],
+      );
+
+    return result.rows[0];
+  }
 }

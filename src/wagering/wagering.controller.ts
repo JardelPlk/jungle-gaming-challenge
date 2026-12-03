@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  Param,
   Post,
 } from '@nestjs/common';
 
@@ -30,6 +32,22 @@ export class WageringController {
 
   private readonly transactionRepository =
     new TransactionRepository();
+
+  @Get('transactions')
+    async findAll() {
+      return await this
+        .transactionRepository
+        .findAll();
+    }
+
+  @Get('transactions/:id')
+    async findOne(
+      @Param('id') id: string,
+    ) {
+      return await this
+        .transactionRepository
+        .findById(id);
+    }
 
   @Post('transactions')
   async create(
