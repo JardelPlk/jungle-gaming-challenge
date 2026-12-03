@@ -1,59 +1,84 @@
-# Jungle Gaming - Technical Challenge
+# Architecture
 
-## Descrição
+## Overview
 
-A aplicação implementa uma arquitetura baseada em domínio para processamento de carteiras (Wallets) e transações de apostas utilizando NestJS e TypeScript.
+A aplicação foi construída utilizando princípios de Domain-Driven Design (DDD), separando responsabilidades entre domínio, aplicação, persistência e camada HTTP.
 
-A solução conta com regras de negócio, testes automatizados, persistência em PostgreSQL executando via Docker e uma estrutura preparada para evolução futura.
+O objetivo foi manter as regras de negócio independentes dos detalhes de infraestrutura, permitindo evolução gradual da solução.
 
-## Tecnologias
+---
 
-- NestJS
-- TypeScript
-- PostgreSQL
-- Docker
-- pg
-- Vitest
-- Decimal.js
-
-## Estrutura
+## Architecture Layers
 
 ```text
-src
-├── application
-│   ├── process-bet.ts
-│   └── process-win.ts
-│
-├── domain
-│   ├── money
-│   ├── wallet
-│   ├── transaction
-│   ├── ledger
-│   └── failure
-│
-├── wallets
-├── wagering
-│
-├── database.ts
-├── create-wallet-table.ts
-├── database-test.ts
-├── test-wallet-save.ts
-└── test-wallet-find.ts
+HTTP Layer
+    ↓
+Application Layer
+    ↓
+Domain Layer
+    ↓
+Persistence Layer
+    ↓
+PostgreSQL
 ```
 
-## Conceitos Implementados
+### HTTP Layer
 
-### Money
+Responsável por:
 
-Value Object responsável por representar valores monetários.
+- Receber requisições HTTP
+- Validar dados de entrada
+- Executar casos de uso
+- Retornar respostas ao cliente
+
+Componentes:
+
+```text
+WalletsController
+WageringController
+```
+
+---
+
+### Application Layer
+
+Contém os casos de uso da aplicação.
+
+Responsabilidades:
+
+- Orquestrar regras de negócio
+- Coordenar entidades de domínio
+- Garantir fluxo das operações
+
+Implementações:
+
+```text
+ProcessBet
+ProcessWin
+```
+
+---
+
+### Domain Layer
+
+Representa o núcleo da aplicação.
+
+Nenhuma regra de negócio depende diretamente de PostgreSQL, Docker ou NestJS.
+
+#### Money
+
+Value Object responsável pela representação de valores monetários.
 
 Características:
 
 - Imutável
 - Utiliza Decimal.js
 - Evita problemas de precisão de ponto flutuante
+- Possui validações básicas
 
-### Wallet
+---
+
+#### Wallet
 
 Aggregate Root responsável por:
 
@@ -62,239 +87,290 @@ Aggregate Root responsável por:
 - Garantir saldo suficiente
 - Controlar versão da carteira
 
-### WagerTransaction
+Principais operações:
 
-Representa operações de apostas.
+```text
+credit()
+debit()
+getBalance()
+getVersion()
+```
+
+---
+
+#### WagerTransaction
+
+Entidade responsável por representar operações financeiras.
 
 Tipos implementados:
 
-- BET
-- WIN
-- LOSS
+```text
+BET
+WIN
+LOSS
+```
 
-Tipos previstos para evolução:
+Tipos previstos:
 
-- REFUND
-- ROLLBACK
+```text
+REFUND
+ROLLBACK
+```
 
-### Ledger
+---
 
-Foi modelado um WalletLedgerEntry para representar movimentações financeiras auditáveis.
+#### WalletLedgerEntry
 
-Cada lançamento contém:
+Modelagem inicial para auditoria financeira.
 
-- Wallet
-- Transaction
-- Direção (DEBIT/CREDIT)
+Representa:
+
+- Wallet afetada
+- Transação associada
+- Tipo da movimentação
 - Saldo anterior
 - Saldo posterior
 
-### Persistência
-
-A aplicação utiliza PostgreSQL executando em Docker.
-
-Foi implementado:
-
-- Criação da tabela wallets
-- Persistência de wallets
-- Consulta de wallets por identificador
-- Repository para acesso aos dados
-
-### Use Cases
-
-- ProcessBet
-- ProcessWin
-
 ---
 
-## Instalação
+#### FailureCode
 
-```bash
-npm install
-```
+Modelagem para padronização de erros de domínio.
 
-## Executar Aplicação
-
-```bash
-npm run start:dev
-```
-
-Aplicação disponível em:
+Exemplos:
 
 ```text
-http://localhost:3000
-```
-
-## Executar Testes
-
-```bash
-npm test
-```
-
-## Subir PostgreSQL
-
-```bash
-docker compose up -d
-```
-
-## Teste de Conexão
-
-```bash
-npx tsx src/database-test.ts
-```
-
-## Criação da Tabela
-
-```bash
-npx tsx src/create-wallet-table.ts
-```
-
-## Teste de Persistência
-
-Salvar Wallet:
-
-```bash
-npx tsx src/test-wallet-save.ts
-```
-
-Consultar Wallet:
-
-```bash
-npx tsx src/test-wallet-find.ts
-```
-
-## Endpoints
-
-### Criar Wallet
-
-POST /wallets
-
-Request:
-
-```json
-{
-  "playerId": "player-1",
-  "initialBalance": {
-    "amount": "100.00",
-    "currency": "BRL"
-  }
-}
-```
-
-Response:
-
-```json
-{
-  "id": "uuid",
-  "playerId": "player-1",
-  "balance": {
-    "amount": "100.00",
-    "currency": "BRL"
-  },
-  "version": 1
-}
+INSUFFICIENT_FUNDS
+INVALID_MONEY
+REFERENCE_NOT_FOUND
 ```
 
 ---
 
-### Processar Transação
+## Persistence Layer
 
-POST /wagering/transactions
+A persistência foi implementada utilizando PostgreSQL executando em Docker.
 
-Request:
+### WalletRepository
 
-```json
-{
-  "walletId": "wallet-1",
-  "kind": "BET",
-  "money": {
-    "amount": "25.00",
-    "currency": "BRL"
-  }
-}
+Responsável por:
+
+- Persistir Wallets
+- Atualizar Wallets
+- Consultar Wallets
+- Buscar Wallets por identificador
+
+Métodos:
+
+```text
+save()
+findAll()
+findById()
+update()
 ```
 
-Response:
+---
 
-```json
-{
-  "transactionId": "uuid",
-  "status": "PROCESSED",
-  "balance": {
-    "amount": "75.00",
-    "currency": "BRL"
-  }
-}
+### TransactionRepository
+
+Responsável por:
+
+- Persistir transações
+- Consultar transações
+
+Métodos:
+
+```text
+save()
+findAll()
 ```
 
-## Regras Implementadas
+---
 
-- Crédito de saldo
-- Débito de saldo
-- Controle de saldo insuficiente
-- Processamento de BET
-- Processamento de WIN
-- Processamento de LOSS
-- Persistência de wallets em PostgreSQL
-- Consulta de wallets persistidas
-- Validação de valores monetários
-- Testes unitários
+## Database
 
-## Status Atual
+A solução utiliza PostgreSQL como banco de dados relacional.
 
-✅ NestJS
+### Wallets Table
 
-✅ Domain Layer
+Responsável por armazenar:
 
-✅ Application Layer
+```text
+id
+player_id
+balance
+currency
+version
+```
 
-✅ PostgreSQL
+---
 
-✅ Docker
+### Transactions Table
 
-✅ Docker Compose
+Responsável por armazenar:
 
-✅ Wallet Repository
+```text
+id
+wallet_id
+kind
+status
+created_at
+```
 
-✅ Wallet Persistence
+---
 
-✅ Wallet Query
+## Transaction Flow
 
-✅ BET
+### BET
 
-✅ WIN
+```text
+Request
+    ↓
+WageringController
+    ↓
+WalletRepository.findById()
+    ↓
+ProcessBet
+    ↓
+Wallet.debit()
+    ↓
+WalletRepository.update()
+    ↓
+TransactionRepository.save()
+    ↓
+Response
+```
 
-✅ LOSS
+---
 
-✅ Unit Tests
+### WIN
 
-✅ REST API
+```text
+Request
+    ↓
+WageringController
+    ↓
+WalletRepository.findById()
+    ↓
+ProcessWin
+    ↓
+Wallet.credit()
+    ↓
+WalletRepository.update()
+    ↓
+TransactionRepository.save()
+    ↓
+Response
+```
 
-## Evidências
+---
 
-A solução possui:
+### LOSS
 
-- Testes unitários automatizados
-- Persistência em PostgreSQL
-- Execução local via Docker
-- Repositório de Wallet
-- Endpoints REST para Wallets e Wager Transactions
-- Separação entre Domain, Application e API Layer
+```text
+Request
+    ↓
+WageringController
+    ↓
+WalletRepository.findById()
+    ↓
+Transaction Creation
+    ↓
+TransactionRepository.save()
+    ↓
+Response
+```
 
-## Melhorias Futuras
+---
+
+## Testing Strategy
+
+Foram implementados testes unitários cobrindo:
+
+```text
+Money
+Wallet
+ProcessBet
+ProcessWin
+Ledger
+Failure Codes
+Transactions
+```
+
+Objetivos:
+
+- Garantir regras de negócio
+- Validar regras financeiras
+- Validar comportamentos do domínio
+
+---
+
+## Design Decisions
+
+### Domain-First Approach
+
+O domínio foi desenvolvido antes da persistência.
+
+Benefícios:
+
+- Regras desacopladas
+- Maior testabilidade
+- Facilidade de evolução
+
+---
+
+### Repository Pattern
+
+A camada de persistência foi abstraída através de repositories.
+
+Benefícios:
+
+- Isolamento do banco
+- Facilidade para futura adoção de ORM
+- Melhor separação de responsabilidades
+
+---
+
+### PostgreSQL + Docker
+
+A escolha permite:
+
+- Ambiente reproduzível
+- Banco relacional robusto
+- Facilidade de desenvolvimento local
+
+---
+
+## Future Improvements
+
+### Persistence
 
 - MikroORM
-- Idempotência persistente
+- Migrations automáticas
+- Seeders
+
+### Business
+
+- REFUND
+- ROLLBACK
+- Reconciliation
+
+### Reliability
+
+- Optimistic Locking
+- Idempotency Keys
+- Distributed Concurrency Control
+
+### Messaging
+
 - Inbox Pattern
 - Outbox Pattern
 - SQS
-- Controle de concorrência
 - LocalStack
-- Persistência de transações
-- Migrations automatizadas
 
-## Observações
+### Observability
 
-Por restrição de tempo, a implementação priorizou a construção do domínio, regras de negócio, testes automatizados, persistência básica utilizando PostgreSQL e organização arquitetural.
-
-A estrutura foi organizada para permitir evolução futura para mensageria, idempotência, padrões Inbox/Outbox, ORM, auditoria financeira completa e controle avançado de concorrência.
+- Structured Logging
+- Metrics
+- Distributed Tracing
+- Health Checks
