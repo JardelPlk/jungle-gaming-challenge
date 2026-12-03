@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common';
 
 import { CreateTransactionDto } from './create-transaction.dto.js';
+
 import { Wallet } from '../domain/wallet/wallet.js';
 import { Money } from '../domain/money/money.js';
+
 import { ProcessBet } from '../application/process-bet.js';
 import { ProcessWin } from '../application/process-win.js';
 
@@ -15,79 +17,135 @@ import {
   WagerTransactionKind,
 } from '../domain/transaction/wager-transaction.js';
 
+import { WalletRepository }
+from '../wallets/wallet.repository.js';
+
+import { TransactionRepository }
+from './transaction.repository.js';
+
 @Controller('wagering')
 export class WageringController {
-    @Post('transactions')
-    create(
+  private readonly walletRepository =
+    new WalletRepository();
+
+  private readonly transactionRepository =
+    new TransactionRepository();
+
+  @Post('transactions')
+  async create(
     @Body()
     dto: CreateTransactionDto,
-    ) {
-    const wallet = Wallet.open(
-        dto.walletId,
-        'player-1',
+  ) {
+    const walletDb =
+      await this.walletRepository
+        .findById(
+          dto.walletId,
+        );
+
+    if (!walletDb) {
+      return {
+        message:
+          'Wallet not found',
+      };
+    }
+
+    const wallet =
+      Wallet.open(
+        walletDb.id,
+        walletDb.player_id,
         Money.from(
-        '100.00',
-        'BRL',
+          walletDb.balance,
+          walletDb.currency,
         ),
-    );
+      );
 
     let transaction;
 
     if (dto.kind === 'WIN') {
-    const useCase =
+      const useCase =
         new ProcessWin();
 
-    transaction =
+      transaction =
         useCase.execute(
-        wallet,
-        Money.from(
+          wallet,
+          Money.from(
             dto.money.amount,
             dto.money.currency,
-        ),
+          ),
         );
     }
     else if (
-    dto.kind === 'LOSS'
+      dto.kind === 'LOSS'
     ) {
-    transaction =
+      transaction =
         new WagerTransaction(
-        crypto.randomUUID(),
-        wallet.id,
-        WagerTransactionKind.LOSS,
+          crypto.randomUUID(),
+          wallet.id,
+          WagerTransactionKind.LOSS,
         );
 
-    transaction.process();
+      transaction.process();
     }
     else {
-    const useCase =
+      const useCase =
         new ProcessBet();
 
-    transaction =
+      transaction =
         useCase.execute(
-        wallet,
-        Money.from(
+          wallet,
+          Money.from(
             dto.money.amount,
             dto.money.currency,
-        ),
+          ),
         );
     }
 
+    await this.walletRepository
+      .update({
+        id:
+          wallet.id,
 
-    return {
-        transactionId:
-        transaction.id,
-
-        status:
-        transaction.getStatus(),
-
-        balance: {
-        amount:
-            wallet
+        balance:
+          wallet
             .getBalance()
             .toString(),
+
+        version:
+          wallet.getVersion(),
+      });
+
+    await this.transactionRepository
+      .save({
+        id:
+          transaction.id,
+
+        walletId:
+          wallet.id,
+
+        kind:
+          dto.kind,
+
+        status:
+          transaction
+            .getStatus(),
+      });
+
+    return {
+      transactionId:
+        transaction.id,
+
+      status:
+        transaction.getStatus(),
+
+      balance: {
+        amount:
+          wallet
+            .getBalance()
+            .toString(),
+
         currency:
-            wallet.currency,
-        },
+          wallet.currency,
+      },
     };
-    }
+  }
 }

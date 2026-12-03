@@ -49,4 +49,38 @@ export class WalletRepository {
     return result.rows[0];
     }
 
+    async update(
+      wallet: {
+        id: string;
+        balance: string;
+        version: number;
+      },
+    ) {
+      await db.query(
+        `
+        UPDATE wallets
+        SET
+          balance = $1,
+          version = $2
+        WHERE id = $3
+        `,
+        [
+          wallet.balance,
+          wallet.version,
+          wallet.id,
+        ],
+      );
+    }
+
+    async findAll() {
+      const result =
+        await db.query(`
+          SELECT *
+          FROM wallets
+          ORDER BY player_id
+        `);
+
+      return result.rows;
+    }
+
 }
