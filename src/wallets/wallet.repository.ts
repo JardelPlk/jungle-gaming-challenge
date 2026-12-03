@@ -56,20 +56,31 @@ export class WalletRepository {
         version: number;
       },
     ) {
-      await db.query(
-        `
-        UPDATE wallets
-        SET
-          balance = $1,
-          version = $2
-        WHERE id = $3
-        `,
-        [
-          wallet.balance,
-          wallet.version,
-          wallet.id,
-        ],
-      );
+      const result =
+        await db.query(
+          `
+          UPDATE wallets
+          SET
+            balance = $1,
+            version = $2
+          WHERE id = $3
+            AND version = $4
+          `,
+          [
+            wallet.balance,
+            wallet.version,
+            wallet.id,
+            wallet.version - 1,
+          ],
+        );
+
+      if (
+        result.rowCount === 0
+      ) {
+        throw new Error(
+          'Version conflict',
+        );
+      }
     }
 
     async findAll() {

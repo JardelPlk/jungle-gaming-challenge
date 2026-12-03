@@ -68,13 +68,14 @@ export class WageringController {
     }
 
     const wallet =
-      Wallet.open(
+      Wallet.rehydrate(
         walletDb.id,
         walletDb.player_id,
         Money.from(
           walletDb.balance,
           walletDb.currency,
         ),
+        walletDb.version,
       );
 
     let transaction;

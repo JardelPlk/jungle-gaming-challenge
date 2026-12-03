@@ -23,6 +23,26 @@ export class Wallet {
     );
   }
 
+  static rehydrate(
+    id: string,
+    playerId: string,
+    balance: Money,
+    version: number,
+  ): Wallet {
+    const wallet =
+      new Wallet(
+        id,
+        playerId,
+        balance.currency,
+        balance,
+      );
+
+    wallet.version =
+      version;
+
+    return wallet;
+  }
+
   debit(amount: Money): void {
     if (this.balance.isLessThan(amount)) {
       throw new Error(
